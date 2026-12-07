@@ -36,7 +36,7 @@ Password = the username in lowercase. You are asked to set a new password at fir
 | Role | Username |
 |---|---|
 | Admin | `admin` |
-| Student | `INP15/0020/22` |
+| Student | `inp/0020/22` |
 | Lecturer | `ann.moore` |
 | HoD | `grant.mercer` |
 
