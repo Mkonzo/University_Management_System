@@ -13,7 +13,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 /** A table of seats (used on the student dashboard: "My Seat"). */
-public class SeatRowsPanel extends JPanel {
+public class SeatRowsPanel extends JPanel implements Refreshable {
 
     public interface Loader {
         List<SeatRow> load() throws SQLException;
@@ -36,11 +36,12 @@ public class SeatRowsPanel extends JPanel {
         bottom.add(refresh, BorderLayout.EAST);
 
         add(new JLabel(note), BorderLayout.NORTH);
-        add(new JScrollPane(UiUtil.makeTable(model)), BorderLayout.CENTER);
+        add(UiUtil.scroll(UiUtil.makeTable(model)), BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
         refresh();
     }
 
+    @Override
     public void refresh() {
         try {
             List<SeatRow> rows = loader.load();

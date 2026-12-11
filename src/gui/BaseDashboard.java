@@ -36,36 +36,19 @@ public abstract class BaseDashboard extends JFrame {
         setDefaultCloseOperation(EXIT_ON_CLOSE);
         setLayout(new BorderLayout());
 
-        JLabel title = new JLabel(dashboardName);
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 20f));
-        JLabel welcome = new JLabel("Welcome, " + authService.getDisplayName(user)
-                + "  (" + user.getRole() + ")");
-
-        JPanel left = new JPanel(new BorderLayout());
-        left.setOpaque(false);
-        left.add(title, BorderLayout.NORTH);
-        left.add(welcome, BorderLayout.SOUTH);
-
         JButton passwordButton = new JButton("Change Password");
         JButton logoutButton = new JButton("Logout");
         passwordButton.addActionListener(e -> changePassword());
         logoutButton.addActionListener(e -> logout());
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        right.setOpaque(false);
-        right.add(passwordButton);
-        right.add(logoutButton);
-
-        JPanel topBar = new JPanel(new BorderLayout());
-        topBar.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
-        topBar.add(left, BorderLayout.WEST);
-        topBar.add(right, BorderLayout.EAST);
-        add(topBar, BorderLayout.NORTH);
+        getContentPane().setBackground(Theme.BG);
+        add(new HeaderBar(dashboardName, "Welcome, " + authService.getDisplayName(user),
+                user.getRole(), passwordButton, logoutButton), BorderLayout.NORTH);
     }
 
     /** Shows the dashboard window. */
     public void displayDashboard() {
-        setPreferredSize(new Dimension(1000, 620));
+        setPreferredSize(new Dimension(1120, 700));
         pack();
         setLocationRelativeTo(null);
         setVisible(true);
@@ -91,6 +74,6 @@ public abstract class BaseDashboard extends JFrame {
         area.setEditable(false);
         area.setFont(area.getFont().deriveFont(15f));
         area.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
-        add(new JScrollPane(area), BorderLayout.CENTER);
+        add(UiUtil.scroll(area), BorderLayout.CENTER);
     }
 }

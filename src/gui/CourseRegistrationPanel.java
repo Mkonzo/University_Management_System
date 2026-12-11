@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Administrator: give an existing student more course units (or take one away). */
-public class CourseRegistrationPanel extends JPanel {
+public class CourseRegistrationPanel extends JPanel implements Refreshable {
 
     private final StudentService service;
     private final JComboBox<Choice> studentCombo = new JComboBox<>();
@@ -28,6 +28,7 @@ public class CourseRegistrationPanel extends JPanel {
     private final DefaultListModel<Choice> registered = new DefaultListModel<>();
     private final JList<Choice> registeredList = new JList<>(registered);
     private final JLabel status = new JLabel(" ");
+    private boolean refreshing = false;
 
     public CourseRegistrationPanel(StudentService service) {
         super(new BorderLayout(0, 8));
@@ -39,21 +40,23 @@ public class CourseRegistrationPanel extends JPanel {
         top.add(studentCombo);
 
         JButton add = new JButton("Register selected course units  \u2192");
+        Theme.kind(add, "primary");
         add.addActionListener(e -> addUnits());
         JPanel leftBottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
         leftBottom.add(add);
         JPanel left = new JPanel(new BorderLayout());
-        left.setBorder(BorderFactory.createTitledBorder("All course units (Ctrl+click for several)"));
-        left.add(new JScrollPane(allUnitsList), BorderLayout.CENTER);
+        left.setBorder(BorderFactory.createTitledBorder("Course units of the student's department (Ctrl+click for several)"));
+        left.add(UiUtil.scroll(allUnitsList), BorderLayout.CENTER);
         left.add(leftBottom, BorderLayout.SOUTH);
 
         JButton remove = new JButton("Remove selected");
+        Theme.kind(remove, "danger");
         remove.addActionListener(e -> removeUnit());
         JPanel rightBottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
         rightBottom.add(remove);
         JPanel right = new JPanel(new BorderLayout());
         right.setBorder(BorderFactory.createTitledBorder("Registered for this student"));
-        right.add(new JScrollPane(registeredList), BorderLayout.CENTER);
+        right.add(UiUtil.scroll(registeredList), BorderLayout.CENTER);
         right.add(rightBottom, BorderLayout.SOUTH);
 
         JPanel center = new JPanel(new GridLayout(1, 2, 12, 0));
@@ -70,16 +73,39 @@ public class CourseRegistrationPanel extends JPanel {
         try {
             List<Choice> students = service.listStudents();
             for (Choice s : students) studentCombo.addItem(s);
-            for (Choice u : service.listCourseUnits()) allUnits.addElement(u);
-            if (!students.isEmpty()) {
-                studentCombo.addActionListener(e -> loadRegistered());
-                loadRegistered();
-            }
-            status.setText("Course units from the student's programme and existing results count automatically; "
-                    + "this list shows only the extra ones registered here.");
+            studentCombo.addActionListener(e -> {
+                if (!refreshing) loadRegistered();
+            });
+            loadRegistered();
+            status.setText("A student can only take course units of their own department. Units from the "
+                    + "student's programme and existing results count automatically; the right-hand list shows the extra ones.");
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);
         }
+    }
+
+    /** Reloads the student list (for example after a student was registered or deleted). */
+    @Override
+    public void refresh() {
+        Choice previous = student();
+        refreshing = true;
+        try {
+            studentCombo.removeAllItems();
+            for (Choice s : service.listStudents()) studentCombo.addItem(s);
+            if (previous != null) {
+                for (int i = 0; i < studentCombo.getItemCount(); i++) {
+                    if (studentCombo.getItemAt(i).id.equals(previous.id)) {
+                        studentCombo.setSelectedIndex(i);
+                        break;
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            UiUtil.showDatabaseError(this, e);
+        } finally {
+            refreshing = false;
+        }
+        loadRegistered();
     }
 
     private Choice student() {
@@ -88,9 +114,11 @@ public class CourseRegistrationPanel extends JPanel {
 
     private void loadRegistered() {
         registered.clear();
+        allUnits.clear();
         Choice s = student();
         if (s == null) return;
         try {
+            for (Choice u : service.listCourseUnitsForStudent(s.id)) allUnits.addElement(u);
             for (Choice u : service.viewRegisteredUnits(s.id)) registered.addElement(u);
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);
@@ -109,6 +137,8 @@ public class CourseRegistrationPanel extends JPanel {
         try {
             service.registerUnits(s.id, codes);
             loadRegistered();
+        } catch (IllegalArgumentException e) {
+            UiUtil.showWarning(this, e.getMessage());
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);
         }

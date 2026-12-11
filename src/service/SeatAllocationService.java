@@ -248,8 +248,9 @@ public class SeatAllocationService {
     private List<String> loadStudents(Connection conn, String courseCode) throws SQLException {
         List<String> students = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(Eligibility.STUDENTS_FOR_UNIT)) {
-            ps.setString(1, courseCode);
-            ps.setString(2, courseCode);
+            for (int i = 1; i <= 4; i++) {
+                ps.setString(i, courseCode);
+            }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     students.add(rs.getString("RegNO"));

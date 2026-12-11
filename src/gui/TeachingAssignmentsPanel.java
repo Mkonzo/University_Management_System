@@ -1,6 +1,5 @@
 package gui;
 
-
 import service.Choice;
 import service.TeachingAssignmentService;
 import service.TeachingAssignmentService.AssignmentRow;
@@ -19,7 +18,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Head of Department: decide which lecturer teaches which course unit of the department. */
+/** Administrator: decide which lecturer teaches which course unit (deptName null = all departments). */
 public class TeachingAssignmentsPanel extends JPanel {
 
     private final TeachingAssignmentService service;
@@ -38,8 +37,10 @@ public class TeachingAssignmentsPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         JButton assign = new JButton("Assign");
+        Theme.kind(assign, "primary");
         assign.addActionListener(e -> assign());
         JButton remove = new JButton("Remove selected");
+        Theme.kind(remove, "danger");
         remove.addActionListener(e -> remove());
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -54,8 +55,9 @@ public class TeachingAssignmentsPanel extends JPanel {
         south.add(controls, BorderLayout.NORTH);
         south.add(status, BorderLayout.SOUTH);
 
-        add(new JLabel("Department: " + deptName), BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(new JLabel(deptName == null ? "All departments - decide which lecturer teaches which course unit"
+                : "Department: " + deptName), BorderLayout.NORTH);
+        add(UiUtil.scroll(table), BorderLayout.CENTER);
         add(south, BorderLayout.SOUTH);
         loadChoices();
         load();

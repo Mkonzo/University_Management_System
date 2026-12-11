@@ -43,6 +43,36 @@ public class ComplaintService {
         }
     }
 
+    /**
+     * The ONE lecturer concerned with a course unit: the lecturer assigned to it
+     * (if several are assigned, the one named as the exam's examiner comes first).
+     * If nobody is assigned, the examiner named in the room allocation is used.
+     */
+    public String findConcernedLecturers(String courseCode) throws SQLException {
+        String assigned = "SELECT st.FullName FROM teachingassignment ta "
+                + "JOIN staff st ON st.StaffID = ta.staffId "
+                + "LEFT JOIN roomallocation ra ON ra.CourseUnit = ta.courseCode AND ra.Examiner = st.FullName "
+                + "WHERE ta.courseCode = ? ORDER BY (ra.Examiner IS NOT NULL) DESC, st.FullName LIMIT 1";
+        try (PreparedStatement ps = db.getConnection().prepareStatement(assigned)) {
+            ps.setString(1, courseCode);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString(1).trim();
+                }
+            }
+        }
+        try (PreparedStatement ps = db.getConnection().prepareStatement(
+                "SELECT Examiner FROM roomallocation WHERE CourseUnit = ? LIMIT 1")) {
+            ps.setString(1, courseCode);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next() && rs.getString(1) != null && !rs.getString(1).trim().isEmpty()) {
+                    return rs.getString(1).trim();
+                }
+            }
+        }
+        return "(no lecturer assigned yet)";
+    }
+
     /** All complaints made by one student, newest first. */
     public List<Complaint> viewComplaints(String studentNo) throws SQLException {
         return read(COLUMNS + "WHERE c.studentNo = ? ORDER BY c.dateSubmitted DESC, c.complaintId DESC", studentNo);

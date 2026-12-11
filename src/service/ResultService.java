@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Results for students, lecturers and the Head of Department.
- * Tables used: results, courseunit, student, teachingassignment (new).
+ * Tables used: results, courseunit, student, teachingassignment and studentregistration (new).
  * NOTE: the group's results table stores the final Grade only (no coursework/exam marks).
  * NOTE: some RegNO values in results have spaces in front, so queries use TRIM().
  */
@@ -112,14 +112,18 @@ public class ResultService {
         String sql = "SELECT s.RegNO, s.FullName, "
                 + "(SELECT r.Grade FROM results r WHERE TRIM(r.RegNO) = TRIM(s.RegNO) AND r.UnitCode = ? LIMIT 1) AS grade "
                 + "FROM student s "
-                + "WHERE s.Course = (SELECT cu.Course FROM courseunit cu WHERE cu.UnitCode = ?) "
+                + "WHERE s.Course IN (SELECT p.programmeName FROM programme p "
+                + "JOIN department d ON d.DeptID = p.deptId "
+                + "JOIN courseunit u ON u.Department = d.DeptName WHERE u.UnitCode = ?) "
+                + "AND (s.Course = (SELECT cu.Course FROM courseunit cu WHERE cu.UnitCode = ?) "
                 + "OR TRIM(s.RegNO) IN (SELECT TRIM(r2.RegNO) FROM results r2 WHERE r2.UnitCode = ?) "
+                + "OR TRIM(s.RegNO) IN (SELECT TRIM(sr.studentNo) FROM studentregistration sr WHERE sr.courseCode = ?)) "
                 + "ORDER BY s.RegNO";
         List<CourseResultRow> rows = new ArrayList<>();
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setString(1, unitCode);
-            ps.setString(2, unitCode);
-            ps.setString(3, unitCode);
+            for (int i = 1; i <= 5; i++) {
+                ps.setString(i, unitCode);
+            }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     rows.add(new CourseResultRow(

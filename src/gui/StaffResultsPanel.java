@@ -39,6 +39,7 @@ public class StaffResultsPanel extends JPanel {
         top.add(unitCombo);
 
         JButton save = new JButton("Save grade for selected student");
+        Theme.kind(save, "primary");
         save.addActionListener(e -> saveGrade());
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
         bottom.add(new JLabel("Grade:"));
@@ -51,7 +52,7 @@ public class StaffResultsPanel extends JPanel {
         });
 
         add(top, BorderLayout.NORTH);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(UiUtil.scroll(table), BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
         loadUnits();
     }

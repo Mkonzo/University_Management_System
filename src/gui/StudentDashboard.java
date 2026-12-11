@@ -47,6 +47,7 @@ public class StudentDashboard extends BaseDashboard {
 
     private final JLabel resultsStatus = new JLabel(" ");
     private final JComboBox<String> courseCombo = new JComboBox<>();
+    private final JLabel lecturerLabel = new JLabel(" ");
     private final JTextArea descriptionArea = new JTextArea(4, 40);
     private final List<String> courseCodes = new ArrayList<>();   // same order as the combo box
 
@@ -88,7 +89,7 @@ public class StudentDashboard extends BaseDashboard {
 
         JPanel panel = new JPanel(new BorderLayout());
         panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        panel.add(UiUtil.scroll(table), BorderLayout.CENTER);
         panel.add(bottom, BorderLayout.SOUTH);
         return panel;
     }
@@ -109,6 +110,7 @@ public class StudentDashboard extends BaseDashboard {
                 courseCombo.addItem(row.courseCode + " - " + row.courseName);
                 courseCodes.add(row.courseCode);
             }
+            updateConcernedLecturer();
             resultsStatus.setText(rows.isEmpty()
                     ? "No results have been published for you yet."
                     : rows.size() + " result(s) found.");
@@ -123,7 +125,9 @@ public class StudentDashboard extends BaseDashboard {
         descriptionArea.setLineWrap(true);
         descriptionArea.setWrapStyleWord(true);
         JButton submit = new JButton("Submit Complaint");
+        Theme.kind(submit, "primary");
         submit.addActionListener(e -> submitComplaint());
+        courseCombo.addActionListener(e -> updateConcernedLecturer());
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createTitledBorder("New complaint"));
@@ -133,10 +137,13 @@ public class StudentDashboard extends BaseDashboard {
         c.gridx = 0; c.gridy = 0; form.add(new JLabel("Course unit:"), c);
         c.gridx = 1; c.fill = GridBagConstraints.HORIZONTAL; c.weightx = 1; form.add(courseCombo, c);
         c.gridx = 0; c.gridy = 1; c.fill = GridBagConstraints.NONE; c.weightx = 0;
+        c.anchor = GridBagConstraints.WEST; form.add(new JLabel("Concerned lecturer:"), c);
+        c.gridx = 1; form.add(lecturerLabel, c);
+        c.gridx = 0; c.gridy = 2; c.fill = GridBagConstraints.NONE; c.weightx = 0;
         c.anchor = GridBagConstraints.NORTHWEST; form.add(new JLabel("What is wrong?"), c);
         c.gridx = 1; c.fill = GridBagConstraints.HORIZONTAL; c.weightx = 1;
-        form.add(new JScrollPane(descriptionArea), c);
-        c.gridx = 1; c.gridy = 2; c.fill = GridBagConstraints.NONE; c.weightx = 0;
+        form.add(UiUtil.scroll(descriptionArea), c);
+        c.gridx = 1; c.gridy = 3; c.fill = GridBagConstraints.NONE; c.weightx = 0;
         c.anchor = GridBagConstraints.EAST; form.add(submit, c);
 
         JTable table = UiUtil.makeTable(complaintsModel);
@@ -145,8 +152,22 @@ public class StudentDashboard extends BaseDashboard {
         JPanel panel = new JPanel(new BorderLayout(0, 10));
         panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
         panel.add(form, BorderLayout.NORTH);
-        panel.add(new JScrollPane(table), BorderLayout.CENTER);
+        panel.add(UiUtil.scroll(table), BorderLayout.CENTER);
         return panel;
+    }
+
+    /** Shows which lecturer the complaint will concern (the one who teaches the chosen course unit). */
+    private void updateConcernedLecturer() {
+        int index = courseCombo.getSelectedIndex();
+        if (index < 0 || index >= courseCodes.size()) {
+            lecturerLabel.setText(" ");
+            return;
+        }
+        try {
+            lecturerLabel.setText(complaintService.findConcernedLecturers(courseCodes.get(index)));
+        } catch (SQLException e) {
+            lecturerLabel.setText(" ");
+        }
     }
 
     /** Sends the complaint to ComplaintService, then reloads the list. */

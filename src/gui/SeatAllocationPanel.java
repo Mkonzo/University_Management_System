@@ -34,6 +34,7 @@ public class SeatAllocationPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         JButton allocate = new JButton("Allocate Seats");
+        Theme.kind(allocate, "primary");
         allocate.addActionListener(e -> allocate());
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -46,7 +47,7 @@ public class SeatAllocationPanel extends JPanel {
         north.add(info, BorderLayout.SOUTH);
 
         add(north, BorderLayout.NORTH);
-        add(new JScrollPane(UiUtil.makeTable(model)), BorderLayout.CENTER);
+        add(UiUtil.scroll(UiUtil.makeTable(model)), BorderLayout.CENTER);
         loadExams();
     }
 

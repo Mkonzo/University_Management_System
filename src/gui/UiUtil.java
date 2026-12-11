@@ -1,9 +1,17 @@
 package gui;
 
+import javax.swing.BorderFactory;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.SwingConstants;
+import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.table.JTableHeader;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
 import java.awt.Component;
+import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -29,13 +37,61 @@ public class UiUtil {
         };
     }
 
-    /** A table with comfortable row height and a bold header. */
+    /** A good-looking table: tall rows, striped, blue header, light grid. */
     public static JTable makeTable(DefaultTableModel model) {
         JTable table = new JTable(model);
-        table.setRowHeight(26);
-        table.getTableHeader().setFont(table.getTableHeader().getFont().deriveFont(Font.BOLD));
+        table.setFont(Theme.font(Font.PLAIN, 13f));
+        table.setForeground(Theme.TEXT);
+        table.setRowHeight(34);
+        table.setShowVerticalLines(false);
+        table.setShowHorizontalLines(true);
+        table.setGridColor(Theme.GRID_LINE);
+        table.setIntercellSpacing(new Dimension(0, 1));
+        table.setSelectionBackground(Theme.SELECTION);
+        table.setSelectionForeground(Theme.TEXT);
         table.setFillsViewportHeight(true);
+        table.setBackground(Color.WHITE);
+
+        DefaultTableCellRenderer zebra = new DefaultTableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
+                                                                    boolean focus, int row, int column) {
+                super.getTableCellRendererComponent(t, value, selected, false, row, column);
+                setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+                setForeground(Theme.TEXT);
+                setBackground(selected ? Theme.SELECTION : (row % 2 == 0 ? Color.WHITE : Theme.ZEBRA));
+                return this;
+            }
+        };
+        table.setDefaultRenderer(Object.class, zebra);
+        table.setDefaultRenderer(Integer.class, zebra);
+
+        JTableHeader header = table.getTableHeader();
+        header.setReorderingAllowed(false);
+        header.setPreferredSize(new Dimension(100, 38));
+        header.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public java.awt.Component getTableCellRendererComponent(JTable t, Object value, boolean selected,
+                                                                    boolean focus, int row, int column) {
+                JLabel l = (JLabel) super.getTableCellRendererComponent(t, value, false, false, row, column);
+                l.setBackground(Theme.PRIMARY);
+                l.setForeground(Color.WHITE);
+                l.setFont(Theme.font(Font.BOLD, 13f));
+                l.setHorizontalAlignment(SwingConstants.LEFT);
+                l.setBorder(BorderFactory.createEmptyBorder(0, 12, 0, 12));
+                l.setOpaque(true);
+                return l;
+            }
+        });
         return table;
+    }
+
+    /** A scroll pane with a thin light border and a white background. */
+    public static JScrollPane scroll(java.awt.Component content) {
+        JScrollPane pane = new JScrollPane(content);
+        pane.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        pane.getViewport().setBackground(Color.WHITE);
+        return pane;
     }
 
     public static String formatDate(LocalDate date) {

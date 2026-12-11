@@ -1,19 +1,15 @@
 import gui.LoginForm;
+import gui.Theme;
 import service.DatabaseConnection;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 
 /** Start the whole application from here: right-click -> Run 'Main.main()'. */
 public class Main {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
-            try {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            } catch (Exception ignored) {
-                // if this fails, Java's default look is used - no problem
-            }
+            Theme.apply();   // colours, fonts and rounded buttons for every window
             try {
                 DatabaseConnection db = new DatabaseConnection();
                 new LoginForm(db).displayLoginForm();

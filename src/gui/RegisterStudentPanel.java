@@ -38,7 +38,7 @@ public class RegisterStudentPanel extends JPanel {
     private final JTextField dobField = new JTextField(18);
     private final JComboBox<String> genderCombo = new JComboBox<>(new String[]{"Female", "Male"});
     private final JTextField nationalityField = new JTextField(18);
-    private final JComboBox<String> programmeCombo = new JComboBox<>();
+    private final JComboBox<Choice> programmeCombo = new JComboBox<>();
     private final DefaultListModel<Choice> unitModel = new DefaultListModel<>();
     private final JList<Choice> unitList = new JList<>(unitModel);
     private final JCheckBox accountBox = new JCheckBox(
@@ -50,8 +50,8 @@ public class RegisterStudentPanel extends JPanel {
         this.authService = new AuthenticationService(db);
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        programmeCombo.setEditable(true);   // a new programme can be typed
         JButton register = new JButton("Register Student");
+        Theme.kind(register, "primary");
         register.addActionListener(e -> register());
 
         JPanel form = new JPanel(new GridBagLayout());
@@ -64,15 +64,15 @@ public class RegisterStudentPanel extends JPanel {
         addRow(form, c, 2, "Date of birth (yyyy-mm-dd):", dobField);
         addRow(form, c, 3, "Gender:", genderCombo);
         addRow(form, c, 4, "Nationality:", nationalityField);
-        addRow(form, c, 5, "Programme:", programmeCombo);
+        addRow(form, c, 5, "Programme (department):", programmeCombo);
         c.gridx = 0; c.gridy = 6; c.gridwidth = 2;
         form.add(accountBox, c);
         c.gridy = 7; c.anchor = GridBagConstraints.EAST;
         form.add(register, c);
 
         JPanel units = new JPanel(new BorderLayout());
-        units.setBorder(BorderFactory.createTitledBorder("Register for course units (optional, Ctrl+click for several)"));
-        units.add(new JScrollPane(unitList), BorderLayout.CENTER);
+        units.setBorder(BorderFactory.createTitledBorder("Course units of the programme's department (optional, Ctrl+click for several)"));
+        units.add(UiUtil.scroll(unitList), BorderLayout.CENTER);
 
         JPanel left = new JPanel(new BorderLayout());
         left.add(form, BorderLayout.NORTH);
@@ -92,8 +92,21 @@ public class RegisterStudentPanel extends JPanel {
 
     private void loadChoices() {
         try {
-            for (String p : studentService.listProgrammes()) programmeCombo.addItem(p);
-            for (Choice u : studentService.listCourseUnits()) unitModel.addElement(u);
+            for (Choice p : studentService.listProgrammeChoices()) programmeCombo.addItem(p);
+            programmeCombo.addActionListener(e -> reloadUnits());   // the unit list follows the department
+            reloadUnits();
+        } catch (SQLException e) {
+            UiUtil.showDatabaseError(this, e);
+        }
+    }
+
+    /** Shows only the course units of the selected programme's department. */
+    private void reloadUnits() {
+        unitModel.clear();
+        Choice programme = (Choice) programmeCombo.getSelectedItem();
+        if (programme == null) return;
+        try {
+            for (Choice u : studentService.listCourseUnitsForProgramme(programme.id)) unitModel.addElement(u);
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);
         }
@@ -110,12 +123,12 @@ public class RegisterStudentPanel extends JPanel {
         String regNo = regNoField.getText().trim();
         List<String> unitCodes = new ArrayList<>();
         for (Choice u : unitList.getSelectedValuesList()) unitCodes.add(u.id);
-        Object programme = programmeCombo.getSelectedItem();
+        Choice programme = (Choice) programmeCombo.getSelectedItem();
 
         try {
             studentService.registerStudent(regNo, nameField.getText(), dob,
                     (String) genderCombo.getSelectedItem(), nationalityField.getText(),
-                    programme == null ? "" : programme.toString(), unitCodes);
+                    programme == null ? "" : programme.id, unitCodes);
         } catch (IllegalStateException | IllegalArgumentException e) {
             UiUtil.showWarning(this, e.getMessage());
             return;
