@@ -2,7 +2,6 @@ package gui;
 
 import entity.UserAccount;
 import service.DatabaseConnection;
-import service.ResultService;
 import service.TimetableService;
 
 import javax.swing.JTabbedPane;
@@ -19,7 +18,7 @@ public class StaffDashboard extends BaseDashboard {
         TimetableService timetableService = new TimetableService(db);
 
         JTabbedPane tabs = new JTabbedPane();
-        tabs.addTab("Results", new StaffResultsPanel(new ResultService(db), user.getStaffId()));
+        tabs.addTab("Results", new StaffResultsPanel(db, user));
         tabs.addTab("Exam Timetable", new TimetablePanel(timetableService::viewStaffTimetable,
                 "Exam and test timetable of the whole faculty."));
         add(tabs, BorderLayout.CENTER);

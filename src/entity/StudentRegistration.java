@@ -11,14 +11,14 @@ package entity;
 public class StudentRegistration {
 
     // ===== ATTRIBUTES (what the object knows) =====
-    private int registrationId;   // primary key
+    private long registrationId;   // BIGINT primary key
     private String studentNo;   // foreign key -> Student
     private String courseCode;   // foreign key -> CourseUnit
     private String academicYear;
     private String semester;
 
     // ===== CONSTRUCTOR (builds the object from raw database values) =====
-    public StudentRegistration(int registrationId, String studentNo, String courseCode, String academicYear, String semester) {
+    public StudentRegistration(long registrationId, String studentNo, String courseCode, String academicYear, String semester) {
         this.registrationId = registrationId;
         this.studentNo = studentNo;
         this.courseCode = courseCode;
@@ -27,8 +27,8 @@ public class StudentRegistration {
     }
 
     // ===== GETTERS AND SETTERS (read and change the attributes) =====
-    public int getRegistrationId() { return registrationId; }
-    public void setRegistrationId(int registrationId) { this.registrationId = registrationId; }
+    public long getRegistrationId() { return registrationId; }
+    public void setRegistrationId(long registrationId) { this.registrationId = registrationId; }
 
     public String getStudentNo() { return studentNo; }
     public void setStudentNo(String studentNo) { this.studentNo = studentNo; }

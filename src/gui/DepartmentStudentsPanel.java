@@ -21,7 +21,7 @@ import java.util.List;
 public class DepartmentStudentsPanel extends JPanel {
 
     private final TimetableService timetableService;
-    private final DefaultTableModel studentModel = UiUtil.readOnlyModel("RegNO", "Student Name", "Programme");
+    private final DefaultTableModel studentModel = UiUtil.readOnlyModel("Student No", "Registration No", "Student Name", "Programme");
     private final DefaultTableModel timetableModel = UiUtil.readOnlyModel(
             "Date", "Start", "End", "Course Code", "Course Name", "Room", "Examiner");
     private final JTable studentTable = UiUtil.makeTable(studentModel);
@@ -49,7 +49,7 @@ public class DepartmentStudentsPanel extends JPanel {
         try {
             students = studentService.viewDepartmentStudents(deptName);
             for (StudentRow s : students) {
-                studentModel.addRow(new Object[]{s.regNo, s.name, s.programme});
+                studentModel.addRow(new Object[]{s.studentNo, s.regNo, s.name, s.programme});
             }
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);
@@ -61,7 +61,7 @@ public class DepartmentStudentsPanel extends JPanel {
         if (row < 0 || row >= students.size()) return;
         StudentRow s = students.get(row);
         try {
-            List<TimetableRow> rows = timetableService.viewStudentTimetable(s.regNo);
+            List<TimetableRow> rows = timetableService.viewStudentTimetable(s.studentNo);
             timetableModel.setRowCount(0);
             for (TimetableRow r : rows) {
                 timetableModel.addRow(new Object[]{UiUtil.formatDate(r.date), UiUtil.formatTime(r.start),

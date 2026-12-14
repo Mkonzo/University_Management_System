@@ -16,19 +16,23 @@ public class TeachingAssignmentService {
 
     /** One lecturer-to-course-unit assignment. */
     public static class AssignmentRow {
-        public final int assignmentId;
+        public final long assignmentId;
         public final String staffId;
         public final String staffName;
         public final String courseCode;
         public final String courseName;
+        public final String academicYear;
+        public final String semester;
 
-        public AssignmentRow(int assignmentId, String staffId, String staffName,
-                             String courseCode, String courseName) {
+        public AssignmentRow(long assignmentId, String staffId, String staffName,
+                             String courseCode, String courseName, String academicYear, String semester) {
             this.assignmentId = assignmentId;
             this.staffId = staffId;
             this.staffName = staffName;
             this.courseCode = courseCode;
             this.courseName = courseName;
+            this.academicYear = academicYear;
+            this.semester = semester;
         }
     }
 
@@ -51,19 +55,21 @@ public class TeachingAssignmentService {
 
     /** deptName == null shows the assignments of every department. */
     public List<AssignmentRow> viewAssignments(String deptName) throws SQLException {
-        String sql = "SELECT ta.assignmentId, st.StaffID, st.FullName, ta.courseCode, cu.UnitName "
+        String sql = "SELECT ta.AssignmentID, st.StaffID, st.FullName, ta.CourseCode, cu.UnitName, ta.AcademicYear, ta.Semester "
                 + "FROM teachingassignment ta "
                 + "JOIN staff st ON st.StaffID = ta.staffId "
                 + "JOIN courseunit cu ON cu.UnitCode = ta.courseCode "
-                + "WHERE (? IS NULL OR cu.Department = ?) ORDER BY cu.UnitCode, st.FullName";
+                + "WHERE (? IS NULL OR cu.HomeDeptID=(SELECT DeptID FROM department WHERE DeptName=?)) "
+                + "ORDER BY cu.UnitCode, ta.AcademicYear DESC, ta.Semester, st.FullName";
         List<AssignmentRow> rows = new ArrayList<>();
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setString(1, deptName);
             ps.setString(2, deptName);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    rows.add(new AssignmentRow(rs.getInt("assignmentId"), rs.getString("StaffID"),
-                            rs.getString("FullName"), rs.getString("courseCode"), rs.getString("UnitName")));
+                    rows.add(new AssignmentRow(rs.getLong("AssignmentID"), rs.getString("StaffID"),
+                            rs.getString("FullName"), rs.getString("CourseCode"), rs.getString("UnitName"),
+                            rs.getString("AcademicYear"), rs.getString("Semester")));
                 }
             }
         }
@@ -77,24 +83,25 @@ public class TeachingAssignmentService {
     }
 
     public List<Choice> listDepartmentUnits(String deptName) throws SQLException {
-        String sql = "SELECT UnitCode, CONCAT(UnitCode, ' - ', UnitName) FROM courseunit "
-                + "WHERE (? IS NULL OR Department = ?) ORDER BY UnitCode";
+        String sql = "SELECT cu.UnitCode, CONCAT(cu.UnitCode, ' - ', cu.UnitName) FROM courseunit cu "
+                + "WHERE (? IS NULL OR cu.HomeDeptID=(SELECT DeptID FROM department WHERE DeptName=?)) ORDER BY cu.UnitCode";
         return choices(sql, deptName);
     }
 
     /** Assigns a lecturer to a course unit (when deptName is given, both must belong to that department). */
-    public void assignLecturer(String deptName, String staffId, String courseCode) throws SQLException {
-        String sql = "INSERT INTO teachingassignment (staffId, courseCode) "
-                + "SELECT st.StaffID, cu.UnitCode FROM staff st "
-                + "LEFT JOIN department d ON d.DeptID = st.DeptID, courseunit cu "
-                + "WHERE st.StaffID = ? AND cu.UnitCode = ? "
-                + "AND (? IS NULL OR (d.DeptName = ? AND cu.Department = ?))";
+    public void assignLecturer(String deptName, String staffId, String courseCode,
+                               String academicYear, String semester) throws SQLException {
+        String sql = "INSERT INTO teachingassignment (StaffID,CourseCode,AcademicYear,Semester) "
+                + "SELECT st.StaffID,cu.UnitCode,?,? FROM staff st JOIN courseunit cu ON cu.UnitCode=? "
+                + "WHERE st.StaffID=? AND (? IS NULL OR (st.DeptID=cu.HomeDeptID AND st.DeptID="
+                + "(SELECT DeptID FROM department WHERE DeptName=?)))";
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setString(1, staffId);
-            ps.setString(2, courseCode);
-            ps.setString(3, deptName);
-            ps.setString(4, deptName);
+            ps.setString(1, academicYear);
+            ps.setString(2, semester);
+            ps.setString(3, courseCode);
+            ps.setString(4, staffId);
             ps.setString(5, deptName);
+            ps.setString(6, deptName);
             if (ps.executeUpdate() == 0) {
                 throw new IllegalArgumentException("The lecturer and the course unit must both belong to the department.");
             }
@@ -104,12 +111,12 @@ public class TeachingAssignmentService {
     }
 
     /** Removes an assignment. */
-    public void removeAssignment(String deptName, int assignmentId) throws SQLException {
+    public void removeAssignment(String deptName, long assignmentId) throws SQLException {
         String sql = "DELETE ta FROM teachingassignment ta "
                 + "JOIN courseunit cu ON cu.UnitCode = ta.courseCode "
-                + "WHERE ta.assignmentId = ? AND (? IS NULL OR cu.Department = ?)";
+                + "WHERE ta.AssignmentID = ? AND (? IS NULL OR cu.HomeDeptID=(SELECT DeptID FROM department WHERE DeptName=?))";
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setInt(1, assignmentId);
+            ps.setLong(1, assignmentId);
             ps.setString(2, deptName);
             ps.setString(3, deptName);
             ps.executeUpdate();

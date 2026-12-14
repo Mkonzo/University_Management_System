@@ -26,7 +26,7 @@ public class SeatAllocationPanel extends JPanel {
     private final SeatAllocationService service;
     private final JComboBox<Choice> examCombo = new JComboBox<>();
     private final JLabel info = new JLabel(" ");
-    private final DefaultTableModel model = UiUtil.readOnlyModel("Room", "Seat", "RegNO", "Student Name");
+    private final DefaultTableModel model = UiUtil.readOnlyModel("Room", "Seat", "Student No", "Student Name");
 
     public SeatAllocationPanel(SeatAllocationService service) {
         super(new BorderLayout(0, 8));
@@ -38,7 +38,7 @@ public class SeatAllocationPanel extends JPanel {
         allocate.addActionListener(e -> allocate());
 
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        top.add(new JLabel("Exam:"));
+        top.add(new JLabel("Assessment:"));
         top.add(examCombo);
         top.add(allocate);
 

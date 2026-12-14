@@ -34,7 +34,7 @@ public class AllStudentsPanel extends JPanel implements Refreshable {
 
     private final StudentService service;
     private final DefaultTableModel model = UiUtil.readOnlyModel(
-            "RegNO", "Student Name", "Programme", "Department", "Gender", "Nationality", "Date of Birth");
+            "Student No", "Registration No", "Student Name", "Programme", "Department", "Gender", "Nationality", "Date of Birth");
     private final JTable table = UiUtil.makeTable(model);
     private final TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
     private final JTextField searchField = new JTextField(18);
@@ -46,14 +46,14 @@ public class AllStudentsPanel extends JPanel implements Refreshable {
         this.service = service;
         setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
         table.setRowSorter(sorter);
-        int[] widths = {120, 170, 250, 270, 90, 110, 120};
+        int[] widths = {135, 150, 170, 230, 220, 90, 110, 120};
         for (int i = 0; i < widths.length; i++) {
             table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         }
 
         JButton refreshButton = new JButton("Refresh");
         refreshButton.addActionListener(e -> refresh());
-        JButton deleteButton = Theme.kind(new JButton("Delete selected student"), "danger");
+        JButton deleteButton = Theme.kind(new JButton("Withdraw selected student"), "danger");
         deleteButton.addActionListener(e -> deleteSelected());
 
         JPanel toolbar = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
@@ -105,7 +105,7 @@ public class AllStudentsPanel extends JPanel implements Refreshable {
             List<StudentDetail> rows = service.viewAllStudents();
             model.setRowCount(0);
             for (StudentDetail s : rows) {
-                model.addRow(new Object[]{s.regNo, s.name, s.programme, s.departments, s.gender,
+                model.addRow(new Object[]{s.studentNo, s.regNo, s.name, s.programme, s.departments, s.gender,
                         s.nationality, UiUtil.formatDate(s.dateOfBirth)});
             }
             applyFilter();
@@ -118,11 +118,11 @@ public class AllStudentsPanel extends JPanel implements Refreshable {
         List<RowFilter<DefaultTableModel, Integer>> filters = new ArrayList<>();
         String text = searchField.getText().trim();
         if (!text.isEmpty()) {
-            filters.add(RowFilter.regexFilter("(?i)" + Pattern.quote(text), 0, 1, 2));
+            filters.add(RowFilter.regexFilter("(?i)" + Pattern.quote(text), 0, 1, 2, 3));
         }
         String department = (String) departmentCombo.getSelectedItem();
         if (department != null && !ALL_DEPARTMENTS.equals(department)) {
-            filters.add(RowFilter.regexFilter("^" + Pattern.quote(department) + "$", 3));
+            filters.add(RowFilter.regexFilter("^" + Pattern.quote(department) + "$", 4));
         }
         sorter.setRowFilter(filters.isEmpty() ? null : RowFilter.andFilter(filters));
         count.setText(table.getRowCount() + " of " + model.getRowCount() + " students shown");
@@ -135,22 +135,23 @@ public class AllStudentsPanel extends JPanel implements Refreshable {
             return;
         }
         int row = table.convertRowIndexToModel(viewRow);
-        String regNo = model.getValueAt(row, 0).toString();
-        String name = model.getValueAt(row, 1).toString();
+        String studentNo = model.getValueAt(row, 0).toString();
+        String regNo = model.getValueAt(row, 1).toString();
+        String name = model.getValueAt(row, 2).toString();
         try {
-            String related = service.describeRelatedRecords(regNo);
-            String message = "Delete " + name + " (" + regNo + ")?\n\n"
-                    + (related.isEmpty() ? "" : "This will also permanently delete: " + related + ".\n\n")
-                    + "This cannot be undone.";
-            Object[] options = {"Delete", "Cancel"};
-            int choice = JOptionPane.showOptionDialog(this, message, "Delete student",
+            String related = service.describeRelatedRecords(studentNo);
+            String message = "Withdraw " + name + " (" + regNo + ")?\n\n"
+                    + "Their account will be deactivated and active registrations dropped. "
+                    + "Results, history, complaints, and account records are retained.\n\n" + related;
+            Object[] options = {"Withdraw", "Cancel"};
+            int choice = JOptionPane.showOptionDialog(this, message, "Withdraw student",
                     JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[1]);
             if (choice != 0) {
                 return;
             }
-            service.deleteStudent(regNo);
+            service.deleteStudent(studentNo);
             refresh();
-            JOptionPane.showMessageDialog(this, name + " has been deleted.");
+            JOptionPane.showMessageDialog(this, name + " has been withdrawn.");
         } catch (IllegalStateException e) {
             UiUtil.showWarning(this, e.getMessage());
             refresh();

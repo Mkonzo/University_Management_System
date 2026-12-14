@@ -1,6 +1,7 @@
 package gui;
 
 import entity.Complaint;
+import entity.UserAccount;
 import service.ComplaintService;
 
 import javax.swing.BorderFactory;
@@ -22,7 +23,7 @@ import java.util.List;
 public class StaffComplaintsPanel extends JPanel {
 
     private final ComplaintService service;
-    private final String staffId;
+    private final UserAccount lecturer;
     private final DefaultTableModel model = UiUtil.readOnlyModel(
             "ID", "Student", "Course", "Complaint", "Response", "Status", "Date");
     private final JTable table = UiUtil.makeTable(model);
@@ -32,10 +33,10 @@ public class StaffComplaintsPanel extends JPanel {
     private final JLabel status = new JLabel(" ");
     private List<Complaint> current = new ArrayList<>();
 
-    public StaffComplaintsPanel(ComplaintService service, String staffId) {
+    public StaffComplaintsPanel(ComplaintService service, UserAccount lecturer) {
         super(new BorderLayout(0, 8));
         this.service = service;
-        this.staffId = staffId;
+        this.lecturer = lecturer;
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         responseArea.setLineWrap(true);
@@ -69,7 +70,7 @@ public class StaffComplaintsPanel extends JPanel {
 
     private void load() {
         try {
-            current = service.viewComplaintsForStaff(staffId);
+            current = service.viewComplaintsForStaff(lecturer);
             model.setRowCount(0);
             for (Complaint c : current) {
                 model.addRow(new Object[]{c.getComplaintId(), c.getStudentNo(), c.getCourseCode(),
@@ -97,7 +98,7 @@ public class StaffComplaintsPanel extends JPanel {
             return;
         }
         try {
-            service.respondToComplaint(staffId, current.get(row).getComplaintId(),
+            service.respondToComplaint(lecturer, current.get(row).getComplaintId(),
                     responseArea.getText(), (String) statusCombo.getSelectedItem());
             load();
             table.setRowSelectionInterval(row, row);

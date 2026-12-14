@@ -1,13 +1,17 @@
 
     import entity.*;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalDateTime;
 
     public class EntityTest {
         public static void main(String[] args) {
-            // 1. Result: total and grade are calculated from the raw marks
-            Result r = new Result(1, 25, 52);
-            System.out.println(r.viewResult());
+            // 1. Result is a read model; total and grade values come from MySQL generated columns.
+            Result r = new Result(1L, new BigDecimal("25.00"), new BigDecimal("52.00"),
+                    new BigDecimal("77.00"), "A", "DRAFT", "STAFF-1", null,
+                    null, LocalDateTime.now(), LocalDateTime.now());
+            System.out.println(r);
 
             // 2. Department and CourseUnit
             Department dept = new Department("CS", "Computer Science", null);

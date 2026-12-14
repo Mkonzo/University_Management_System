@@ -1,21 +1,17 @@
 package service;
 
 import entity.Complaint;
+import entity.UserAccount;
 
-import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.LocalDate;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Complaints about results. Tables used: complaint, teachingassignment (new). */
+/** Complaint operations using the registration-based University schema. */
 public class ComplaintService {
-
-    private static final String COLUMNS =
-            "SELECT c.complaintId, c.studentNo, c.courseCode, c.complaintDescription, c.response, "
-                    + "c.status, c.dateSubmitted FROM complaint c ";
 
     private final DatabaseConnection db;
 
@@ -23,105 +19,123 @@ public class ComplaintService {
         this.db = db;
     }
 
-    /** Saves a new complaint with status Pending. */
-    public void submitComplaint(String studentNo, String courseCode, String description)
+    /** A student may complain only about an approved result in their own registration. */
+    public void submitComplaint(UserAccount student, long registrationId, String description)
             throws SQLException {
-        if (courseCode == null || courseCode.isEmpty()) {
-            throw new IllegalArgumentException("Please choose a course unit.");
-        }
+        String studentNo = requireStudent(student);
+        if (registrationId <= 0) throw new IllegalArgumentException("Choose a registered course result.");
         if (description == null || description.trim().isEmpty()) {
             throw new IllegalArgumentException("Please describe the problem.");
         }
-        String sql = "INSERT INTO complaint (studentNo, courseCode, complaintDescription, status, dateSubmitted) "
-                + "VALUES (?, ?, ?, 'Pending', ?)";
+        String sql = "INSERT INTO complaint (RegistrationID, ComplaintDescription) "
+                + "SELECT sr.RegistrationID, ? FROM studentregistration sr "
+                + "JOIN results r ON r.RegistrationID = sr.RegistrationID "
+                + "WHERE sr.RegistrationID = ? AND sr.StudentNo = ? "
+                + "AND sr.RegistrationStatus IN ('REGISTERED', 'COMPLETED') "
+                + "AND r.ResultStatus = 'APPROVED'";
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setString(1, studentNo);
-            ps.setString(2, courseCode);
-            ps.setString(3, description.trim());
-            ps.setDate(4, Date.valueOf(LocalDate.now()));
-            ps.executeUpdate();
-        }
-    }
-
-    /**
-     * The ONE lecturer concerned with a course unit: the lecturer assigned to it
-     * (if several are assigned, the one named as the exam's examiner comes first).
-     * If nobody is assigned, the examiner named in the room allocation is used.
-     */
-    public String findConcernedLecturers(String courseCode) throws SQLException {
-        String assigned = "SELECT st.FullName FROM teachingassignment ta "
-                + "JOIN staff st ON st.StaffID = ta.staffId "
-                + "LEFT JOIN roomallocation ra ON ra.CourseUnit = ta.courseCode AND ra.Examiner = st.FullName "
-                + "WHERE ta.courseCode = ? ORDER BY (ra.Examiner IS NOT NULL) DESC, st.FullName LIMIT 1";
-        try (PreparedStatement ps = db.getConnection().prepareStatement(assigned)) {
-            ps.setString(1, courseCode);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getString(1).trim();
-                }
+            ps.setString(1, description.trim());
+            ps.setLong(2, registrationId);
+            ps.setString(3, studentNo);
+            if (ps.executeUpdate() != 1) {
+                throw new SecurityException("That approved result does not belong to your student account.");
             }
         }
-        try (PreparedStatement ps = db.getConnection().prepareStatement(
-                "SELECT Examiner FROM roomallocation WHERE CourseUnit = ? LIMIT 1")) {
-            ps.setString(1, courseCode);
+    }
+
+    /** Returns the lecturer assigned to the student's registration period, if any. */
+    public String findConcernedLecturers(UserAccount student, long registrationId) throws SQLException {
+        String studentNo = requireStudent(student);
+        String sql = "SELECT st.FullName FROM studentregistration sr "
+                + "JOIN teachingassignment ta ON ta.CourseCode = sr.CourseCode "
+                + "AND ta.AcademicYear = sr.AcademicYear AND ta.Semester = sr.Semester "
+                + "JOIN staff st ON st.StaffID = ta.StaffID "
+                + "WHERE sr.RegistrationID = ? AND sr.StudentNo = ? ORDER BY st.FullName LIMIT 1";
+        try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setLong(1, registrationId);
+            ps.setString(2, studentNo);
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next() && rs.getString(1) != null && !rs.getString(1).trim().isEmpty()) {
-                    return rs.getString(1).trim();
-                }
+                return rs.next() ? rs.getString("FullName") : "(no lecturer assigned yet)";
             }
         }
-        return "(no lecturer assigned yet)";
     }
 
-    /** All complaints made by one student, newest first. */
-    public List<Complaint> viewComplaints(String studentNo) throws SQLException {
-        return read(COLUMNS + "WHERE c.studentNo = ? ORDER BY c.dateSubmitted DESC, c.complaintId DESC", studentNo);
+    /** Complaints belonging to the authenticated student, newest first. */
+    public List<Complaint> viewComplaints(UserAccount student) throws SQLException {
+        String studentNo = requireStudent(student);
+        String sql = columns() + "JOIN studentregistration sr ON sr.RegistrationID = c.RegistrationID "
+                + "WHERE sr.StudentNo = ? ORDER BY c.DateSubmitted DESC, c.ComplaintID DESC";
+        return read(sql, studentNo);
     }
 
-    /** Complaints about the course units a lecturer is assigned to. */
-    public List<Complaint> viewComplaintsForStaff(String staffId) throws SQLException {
-        return read(COLUMNS + "WHERE c.courseCode IN "
-                + "(SELECT ta.courseCode FROM teachingassignment ta WHERE ta.staffId = ?) "
-                + "ORDER BY c.dateSubmitted DESC, c.complaintId DESC", staffId);
+    /** Complaints for registrations in periods assigned to the authenticated lecturer. */
+    public List<Complaint> viewComplaintsForStaff(UserAccount lecturer) throws SQLException {
+        String staffId = requireLecturer(lecturer);
+        String sql = columns() + "JOIN studentregistration sr ON sr.RegistrationID = c.RegistrationID "
+                + "JOIN teachingassignment ta ON ta.CourseCode = sr.CourseCode "
+                + "AND ta.AcademicYear = sr.AcademicYear AND ta.Semester = sr.Semester "
+                + "WHERE ta.StaffID = ? ORDER BY c.DateSubmitted DESC, c.ComplaintID DESC";
+        return read(sql, staffId);
     }
 
-    /** A lecturer writes a response and sets the status (only for their own course units). */
-    public void respondToComplaint(String staffId, int complaintId, String response, String status)
+    /** Responds only if the lecturer is assigned to the registration's exact academic period. */
+    public void respondToComplaint(UserAccount lecturer, long complaintId, String response, String status)
             throws SQLException {
+        String staffId = requireLecturer(lecturer);
         if (!Complaint.isValidStatus(status)) {
-            throw new IllegalArgumentException("Invalid status: " + status);
+            throw new IllegalArgumentException("Invalid complaint status: " + status);
         }
-        String sql = "UPDATE complaint SET response = ?, status = ? WHERE complaintId = ? AND courseCode IN "
-                + "(SELECT ta.courseCode FROM teachingassignment ta WHERE ta.staffId = ?)";
+        String sql = "UPDATE complaint c JOIN studentregistration sr ON sr.RegistrationID = c.RegistrationID "
+                + "JOIN teachingassignment ta ON ta.CourseCode = sr.CourseCode "
+                + "AND ta.AcademicYear = sr.AcademicYear AND ta.Semester = sr.Semester "
+                + "SET c.Response = ?, c.Status = ?, c.HandledBy = ?, c.RespondedAt = CURRENT_TIMESTAMP "
+                + "WHERE c.ComplaintID = ? AND ta.StaffID = ?";
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setString(1, response == null || response.trim().isEmpty() ? null : response.trim());
+            String cleanResponse = response == null || response.trim().isEmpty() ? null : response.trim();
+            ps.setString(1, cleanResponse);
             ps.setString(2, status);
-            ps.setInt(3, complaintId);
-            ps.setString(4, staffId);
+            ps.setString(3, staffId);
+            ps.setLong(4, complaintId);
+            ps.setString(5, staffId);
             if (ps.executeUpdate() == 0) {
-                throw new IllegalStateException("You are not assigned to the course unit of this complaint.");
+                throw new SecurityException("You are not assigned to the course unit and period of this complaint.");
             }
         }
     }
 
-    private List<Complaint> read(String sql, String param) throws SQLException {
-        List<Complaint> list = new ArrayList<>();
+    private static String columns() {
+        return "SELECT c.ComplaintID, c.RegistrationID, sr.StudentNo, sr.CourseCode, "
+                + "c.ComplaintDescription, c.Response, c.Status, c.DateSubmitted FROM complaint c ";
+    }
+
+    private List<Complaint> read(String sql, String identity) throws SQLException {
+        List<Complaint> rows = new ArrayList<>();
         try (PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setString(1, param);
+            ps.setString(1, identity);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Date submitted = rs.getDate("dateSubmitted");
-                    list.add(new Complaint(
-                            rs.getInt("complaintId"),
-                            rs.getString("studentNo"),
-                            rs.getString("courseCode"),
-                            rs.getString("complaintDescription"),
-                            rs.getString("response"),
-                            rs.getString("status"),
-                            submitted == null ? null : submitted.toLocalDate()));
+                    Timestamp submitted = rs.getTimestamp("DateSubmitted");
+                    rows.add(new Complaint(rs.getLong("ComplaintID"), rs.getLong("RegistrationID"),
+                            rs.getString("StudentNo"), rs.getString("CourseCode"),
+                            rs.getString("ComplaintDescription"), rs.getString("Response"),
+                            rs.getString("Status"), submitted == null ? null : submitted.toLocalDateTime().toLocalDate()));
                 }
             }
         }
-        return list;
+        return rows;
+    }
+
+    private static String requireStudent(UserAccount account) {
+        if (account == null || !account.isActive() || !account.isStudent() || !account.hasValidLinks()) {
+            throw new SecurityException("An active Student account is required for this complaint action.");
+        }
+        return account.getStudentNo();
+    }
+
+    private static String requireLecturer(UserAccount account) {
+        if (account == null || !account.isActive() || !account.isStaff() || !account.hasValidLinks()) {
+            throw new SecurityException("An active Staff account is required for this complaint action.");
+        }
+        return account.getStaffId();
     }
 }

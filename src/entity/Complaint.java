@@ -13,7 +13,8 @@ import java.time.LocalDate;
 public class Complaint {
 
     // ===== ATTRIBUTES (what the object knows) =====
-    private int complaintId;   // primary key
+    private long complaintId;   // BIGINT primary key
+    private long registrationId; // registered course unit the complaint concerns
     private String studentNo;   // foreign key -> Student
     private String courseCode;   // foreign key -> CourseUnit
     private String complaintDescription;
@@ -22,8 +23,10 @@ public class Complaint {
     private LocalDate dateSubmitted;
 
     // ===== CONSTRUCTOR (builds the object from raw database values) =====
-    public Complaint(int complaintId, String studentNo, String courseCode, String complaintDescription, String response, String status, LocalDate dateSubmitted) {
+    public Complaint(long complaintId, long registrationId, String studentNo, String courseCode,
+                     String complaintDescription, String response, String status, LocalDate dateSubmitted) {
         this.complaintId = complaintId;
+        this.registrationId = registrationId;
         this.studentNo = studentNo;
         this.courseCode = courseCode;
         this.complaintDescription = complaintDescription;
@@ -33,8 +36,11 @@ public class Complaint {
     }
 
     // ===== GETTERS AND SETTERS (read and change the attributes) =====
-    public int getComplaintId() { return complaintId; }
-    public void setComplaintId(int complaintId) { this.complaintId = complaintId; }
+    public long getComplaintId() { return complaintId; }
+    public void setComplaintId(long complaintId) { this.complaintId = complaintId; }
+
+    public long getRegistrationId() { return registrationId; }
+    public void setRegistrationId(long registrationId) { this.registrationId = registrationId; }
 
     public String getStudentNo() { return studentNo; }
     public void setStudentNo(String studentNo) { this.studentNo = studentNo; }
@@ -62,7 +68,7 @@ public class Complaint {
     /** Creates a brand-new complaint: status Pending, no response yet. */
     public Complaint(int complaintId, String studentNo, String courseCode,
                      String complaintDescription, LocalDate dateSubmitted) {
-        this(complaintId, studentNo, courseCode, complaintDescription, null, PENDING, dateSubmitted);
+        this(complaintId, 0L, studentNo, courseCode, complaintDescription, null, PENDING, dateSubmitted);
     }
 
     /** True if the given text is one of the three allowed statuses. */

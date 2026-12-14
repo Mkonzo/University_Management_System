@@ -26,6 +26,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Year;
 
 /** Administrator: register a new student (and, if wanted, their course units and login account). */
 public class RegisterStudentPanel extends JPanel {
@@ -39,6 +40,8 @@ public class RegisterStudentPanel extends JPanel {
     private final JComboBox<String> genderCombo = new JComboBox<>(new String[]{"Female", "Male"});
     private final JTextField nationalityField = new JTextField(18);
     private final JComboBox<Choice> programmeCombo = new JComboBox<>();
+    private final JComboBox<String> yearCombo = new JComboBox<>();
+    private final JComboBox<String> semesterCombo = new JComboBox<>(new String[]{"Semester 1", "Semester 2", "Semester 3"});
     private final DefaultListModel<Choice> unitModel = new DefaultListModel<>();
     private final JList<Choice> unitList = new JList<>(unitModel);
     private final JCheckBox accountBox = new JCheckBox(
@@ -64,14 +67,21 @@ public class RegisterStudentPanel extends JPanel {
         addRow(form, c, 2, "Date of birth (yyyy-mm-dd):", dobField);
         addRow(form, c, 3, "Gender:", genderCombo);
         addRow(form, c, 4, "Nationality:", nationalityField);
-        addRow(form, c, 5, "Programme (department):", programmeCombo);
-        c.gridx = 0; c.gridy = 6; c.gridwidth = 2;
+        addRow(form, c, 5, "Programme:", programmeCombo);
+        int year = Year.now().getValue();
+        yearCombo.addItem((year - 1) + "/" + year);
+        yearCombo.addItem(year + "/" + (year + 1));
+        yearCombo.addItem((year + 1) + "/" + (year + 2));
+        yearCombo.setSelectedItem(StudentService.defaultAcademicYear());
+        addRow(form, c, 6, "Academic year:", yearCombo);
+        addRow(form, c, 7, "Semester:", semesterCombo);
+        c.gridx = 0; c.gridy = 8; c.gridwidth = 2;
         form.add(accountBox, c);
-        c.gridy = 7; c.anchor = GridBagConstraints.EAST;
+        c.gridy = 9; c.anchor = GridBagConstraints.EAST;
         form.add(register, c);
 
         JPanel units = new JPanel(new BorderLayout());
-        units.setBorder(BorderFactory.createTitledBorder("Course units of the programme's department (optional, Ctrl+click for several)"));
+        units.setBorder(BorderFactory.createTitledBorder("Course units offered by the selected programme (optional, Ctrl+click for several)"));
         units.add(UiUtil.scroll(unitList), BorderLayout.CENTER);
 
         JPanel left = new JPanel(new BorderLayout());
@@ -128,7 +138,8 @@ public class RegisterStudentPanel extends JPanel {
         try {
             studentService.registerStudent(regNo, nameField.getText(), dob,
                     (String) genderCombo.getSelectedItem(), nationalityField.getText(),
-                    programme == null ? "" : programme.id, unitCodes);
+                    programme == null ? "" : programme.id, unitCodes,
+                    (String) yearCombo.getSelectedItem(), (String) semesterCombo.getSelectedItem());
         } catch (IllegalStateException | IllegalArgumentException e) {
             UiUtil.showWarning(this, e.getMessage());
             return;

@@ -1,6 +1,7 @@
 package gui;
 
 import service.Choice;
+import service.StudentService;
 import service.TeachingAssignmentService;
 import service.TeachingAssignmentService.AssignmentRow;
 
@@ -17,16 +18,19 @@ import java.awt.FlowLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Year;
 
 /** Administrator: decide which lecturer teaches which course unit (deptName null = all departments). */
 public class TeachingAssignmentsPanel extends JPanel {
 
     private final TeachingAssignmentService service;
     private final String deptName;
-    private final DefaultTableModel model = UiUtil.readOnlyModel("Lecturer", "Course Code", "Course Name");
+    private final DefaultTableModel model = UiUtil.readOnlyModel("Lecturer", "Course Code", "Course Name", "Academic Year", "Semester");
     private final JTable table = UiUtil.makeTable(model);
     private final JComboBox<Choice> staffCombo = new JComboBox<>();
     private final JComboBox<Choice> unitCombo = new JComboBox<>();
+    private final JComboBox<String> yearCombo = new JComboBox<>();
+    private final JComboBox<String> semesterCombo = new JComboBox<>(new String[]{"Semester 1", "Semester 2", "Semester 3"});
     private final JLabel status = new JLabel(" ");
     private List<AssignmentRow> current = new ArrayList<>();
 
@@ -48,6 +52,9 @@ public class TeachingAssignmentsPanel extends JPanel {
         controls.add(staffCombo);
         controls.add(new JLabel("Course unit:"));
         controls.add(unitCombo);
+        controls.add(new JLabel("Period:"));
+        controls.add(yearCombo);
+        controls.add(semesterCombo);
         controls.add(assign);
         controls.add(remove);
 
@@ -65,6 +72,11 @@ public class TeachingAssignmentsPanel extends JPanel {
 
     private void loadChoices() {
         try {
+            int year = Year.now().getValue();
+            yearCombo.addItem((year - 1) + "/" + year);
+            yearCombo.addItem(year + "/" + (year + 1));
+            yearCombo.addItem((year + 1) + "/" + (year + 2));
+            yearCombo.setSelectedItem(StudentService.defaultAcademicYear());
             for (Choice c : service.listDepartmentStaff(deptName)) staffCombo.addItem(c);
             for (Choice c : service.listDepartmentUnits(deptName)) unitCombo.addItem(c);
         } catch (SQLException e) {
@@ -77,7 +89,7 @@ public class TeachingAssignmentsPanel extends JPanel {
             current = service.viewAssignments(deptName);
             model.setRowCount(0);
             for (AssignmentRow r : current) {
-                model.addRow(new Object[]{r.staffName, r.courseCode, r.courseName});
+                model.addRow(new Object[]{r.staffName, r.courseCode, r.courseName, r.academicYear, r.semester});
             }
             status.setText(current.size() + " assignment(s).");
         } catch (SQLException e) {
@@ -93,7 +105,8 @@ public class TeachingAssignmentsPanel extends JPanel {
             return;
         }
         try {
-            service.assignLecturer(deptName, staff.id, unit.id);
+            service.assignLecturer(deptName, staff.id, unit.id,
+                    (String) yearCombo.getSelectedItem(), (String) semesterCombo.getSelectedItem());
             load();
         } catch (IllegalStateException | IllegalArgumentException e) {
             UiUtil.showWarning(this, e.getMessage());

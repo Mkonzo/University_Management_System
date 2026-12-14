@@ -17,12 +17,15 @@ import java.awt.GridLayout;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.Year;
 
 /** Administrator: give an existing student more course units (or take one away). */
 public class CourseRegistrationPanel extends JPanel implements Refreshable {
 
     private final StudentService service;
     private final JComboBox<Choice> studentCombo = new JComboBox<>();
+    private final JComboBox<String> yearCombo = new JComboBox<>();
+    private final JComboBox<String> semesterCombo = new JComboBox<>(new String[]{"Semester 1", "Semester 2", "Semester 3"});
     private final DefaultListModel<Choice> allUnits = new DefaultListModel<>();
     private final JList<Choice> allUnitsList = new JList<>(allUnits);
     private final DefaultListModel<Choice> registered = new DefaultListModel<>();
@@ -38,6 +41,14 @@ public class CourseRegistrationPanel extends JPanel implements Refreshable {
         JPanel top = new JPanel(new FlowLayout(FlowLayout.LEFT));
         top.add(new JLabel("Student:"));
         top.add(studentCombo);
+        top.add(new JLabel("Academic year:"));
+        int year = Year.now().getValue();
+        yearCombo.addItem((year - 1) + "/" + year);
+        yearCombo.addItem(year + "/" + (year + 1));
+        yearCombo.addItem((year + 1) + "/" + (year + 2));
+        yearCombo.setSelectedItem(StudentService.defaultAcademicYear());
+        top.add(yearCombo);
+        top.add(semesterCombo);
 
         JButton add = new JButton("Register selected course units  \u2192");
         Theme.kind(add, "primary");
@@ -45,7 +56,7 @@ public class CourseRegistrationPanel extends JPanel implements Refreshable {
         JPanel leftBottom = new JPanel(new FlowLayout(FlowLayout.LEFT));
         leftBottom.add(add);
         JPanel left = new JPanel(new BorderLayout());
-        left.setBorder(BorderFactory.createTitledBorder("Course units of the student's department (Ctrl+click for several)"));
+        left.setBorder(BorderFactory.createTitledBorder("Course units offered by the student's programme (Ctrl+click for several)"));
         left.add(UiUtil.scroll(allUnitsList), BorderLayout.CENTER);
         left.add(leftBottom, BorderLayout.SOUTH);
 
@@ -77,8 +88,8 @@ public class CourseRegistrationPanel extends JPanel implements Refreshable {
                 if (!refreshing) loadRegistered();
             });
             loadRegistered();
-            status.setText("A student can only take course units of their own department. Units from the "
-                    + "student's programme and existing results count automatically; the right-hand list shows the extra ones.");
+            status.setText("Registrations are saved for the selected academic year and semester. "
+                    + "The right-hand list shows each registration and its period.");
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);
         }
@@ -135,7 +146,8 @@ public class CourseRegistrationPanel extends JPanel implements Refreshable {
             return;
         }
         try {
-            service.registerUnits(s.id, codes);
+            service.registerUnits(s.id, codes, (String) yearCombo.getSelectedItem(),
+                    (String) semesterCombo.getSelectedItem());
             loadRegistered();
         } catch (IllegalArgumentException e) {
             UiUtil.showWarning(this, e.getMessage());
@@ -152,7 +164,7 @@ public class CourseRegistrationPanel extends JPanel implements Refreshable {
             return;
         }
         try {
-            service.removeRegistration(s.id, u.id);
+            service.removeRegistration(u.id);
             loadRegistered();
         } catch (SQLException e) {
             UiUtil.showDatabaseError(this, e);

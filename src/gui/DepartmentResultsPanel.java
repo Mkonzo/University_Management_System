@@ -1,5 +1,6 @@
 package gui;
 
+import entity.UserAccount;
 import service.ResultService;
 import service.ResultService.DepartmentResultRow;
 
@@ -17,15 +18,15 @@ import java.util.List;
 public class DepartmentResultsPanel extends JPanel {
 
     private final ResultService service;
-    private final String deptName;
+    private final UserAccount hod;
     private final DefaultTableModel model = UiUtil.readOnlyModel(
             "RegNO", "Student Name", "Course Code", "Course Name", "Grade");
     private final JLabel status = new JLabel(" ");
 
-    public DepartmentResultsPanel(ResultService service, String deptName) {
+    public DepartmentResultsPanel(ResultService service, UserAccount hod) {
         super(new BorderLayout(0, 8));
         this.service = service;
-        this.deptName = deptName;
+        this.hod = hod;
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         JButton refresh = new JButton("Refresh");
@@ -34,7 +35,7 @@ public class DepartmentResultsPanel extends JPanel {
         bottom.add(status, BorderLayout.WEST);
         bottom.add(refresh, BorderLayout.EAST);
 
-        add(new JLabel("Department: " + deptName + "  (read-only - Heads of Department cannot edit results)"),
+        add(new JLabel("Approved results for your department (read-only)."),
                 BorderLayout.NORTH);
         add(new JScrollPane(UiUtil.makeTable(model)), BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
@@ -43,7 +44,7 @@ public class DepartmentResultsPanel extends JPanel {
 
     private void load() {
         try {
-            List<DepartmentResultRow> rows = service.viewDepartmentResults(deptName);
+            List<DepartmentResultRow> rows = service.viewDepartmentResults(hod);
             model.setRowCount(0);
             for (DepartmentResultRow r : rows) {
                 model.addRow(new Object[]{r.regNo, r.studentName == null ? "" : r.studentName,

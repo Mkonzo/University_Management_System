@@ -23,12 +23,13 @@ docs/         team guide (PDF)
 ```
 
 ## Run it
-1. Install MySQL 8.0.16 or newer and start it.
-2. Run the SQL files in `database/` in this order:
-   `schema.sql`, `seed.sql`, `add_tables.sql`, `add_tables_v2.sql`, `add_tables_v3.sql`
-3. Copy `db.properties.example` to `db.properties` (beside `src`) and enter your MySQL password.
-4. Add the MySQL driver (`mysql-connector-j` jar) to the project: File > Project Structure > Libraries.
+1. Install MySQL 8.0.16 or newer and start the server.
+2. Create/use the `University` database and make sure its schema matches the SQL used by the services. This checkout does not contain the original full schema or seed scripts, so it cannot initialize a blank database by itself.
+3. Copy `db.properties.example` to `db.properties` in the project root and set your local MySQL username and password. `db.properties` is ignored by Git.
+4. MySQL Connector/J is included under `lib/` and referenced by the IntelliJ project configuration.
 5. Build the project and run `Main`.
+
+`database/schema_additions.sql` contains the supplied room allocation, seat allocation, and complaint table definitions. It is an additions script, not a full schema or an automatic migration. Check its prerequisite tables and key columns against your existing database before running it; the current Java services still expect some older column names and need alignment with the confirmed schema.
 
 ## Test logins
 Password = the username in lowercase. You are asked to set a new password at first login.

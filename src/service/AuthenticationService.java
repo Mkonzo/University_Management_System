@@ -108,7 +108,7 @@ public class AuthenticationService {
         UserAccount draft = new UserAccount(0, username, "", role, studentNo, staffId, true, true);
         if (!draft.hasValidLinks()) {
             throw new AuthenticationException(
-                    "Wrong links for role " + role + ". Admin: none; Student: RegNO only; "
+                    "Wrong links for role " + role + ". Admin: none; Student: StudentNo only; "
                             + "Staff/HoD: StaffID only.");
         }
         String sql = "INSERT INTO useraccount (username, passwordHash, role, studentNo, staffId, "
@@ -127,7 +127,7 @@ public class AuthenticationService {
     public String getDisplayName(UserAccount account) {
         try {
             if (account.getStudentNo() != null) {
-                return lookupName("SELECT FullName FROM student WHERE RegNO = ?",
+                return lookupName("SELECT FullName FROM student WHERE StudentNo = ?",
                         account.getStudentNo(), account.getUsername());
             }
             if (account.getStaffId() != null) {
